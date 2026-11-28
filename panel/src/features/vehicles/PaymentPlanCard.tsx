@@ -12,11 +12,12 @@ import { InstallmentRow } from "../payments/InstallmentRow";
 import { useAuth } from "../../auth/useAuth";
 import { Plate } from "../../shared/ui/Plate";
 
-export function PaymentPlanCard({ vehicleId, direction = "SALE", onChanged, onUndone }: {
+export function PaymentPlanCard({ vehicleId, direction = "SALE", onChanged, onUndone, tradeLocked = false }: {
   vehicleId: string;
   direction?: PlanDirection;
   onChanged: () => void;
   onUndone?: (d: VehicleDetailAdmin) => void;
+  tradeLocked?: boolean;   // takasla satildi: satis tek basina geri alinmaz, takas karti geri alir
 }) {
   const { isInvestor } = useAuth();   // sermayedar: sadece tahsil eder, satisi geri alamaz
   const { data, error, reload } = useLoad(() => api.paymentPlans(vehicleId), [vehicleId]);
@@ -93,7 +94,10 @@ export function PaymentPlanCard({ vehicleId, direction = "SALE", onChanged, onUn
         </>
       )}
 
-      {data && sale && !isInvestor && (
+      {data && sale && !isInvestor && tradeLocked && (
+        <p className="mt-4 pt-3 border-t border-cizgi text-[13.5px] text-murekkep-2">Takasla satıldı. Geri almak için Takas kartındaki “Takası geri al”ı kullan.</p>
+      )}
+      {data && sale && !isInvestor && !tradeLocked && (
         <div className="mt-4 pt-3 border-t border-cizgi">
           <ErrorBox message={undoError} />
           {!confirming ? (

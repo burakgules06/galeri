@@ -11,6 +11,7 @@ import { Button, Empty, ErrorBox, inputClass, Segment } from "../../shared/ui/Co
 import { DamageBadge } from "./DamageMap";
 import { DaysInStock } from "./DaysInStock";
 import { VehicleForm } from "./VehicleForm";
+import { TradeForm } from "./TradeForm";
 import { ShowroomShareBar } from "../showroom/ShowroomShareBar";
 
 type Filter = "IN_STOCK" | "SOLD" | "ALL";
@@ -20,6 +21,7 @@ export function VehicleList() {
   const [q, setQ] = useState("");
   const [filter, setFilter] = useState<Filter>("IN_STOCK");
   const [formOpen, setFormOpen] = useState(false);
+  const [tradeOpen, setTradeOpen] = useState(false);
   const status: VehicleStatus | null = filter === "ALL" ? null : filter;
   const { data, loading, error } = useLoad(() => api.vehicles(q, status), [q, status]);
   const list = data ?? [];
@@ -34,7 +36,10 @@ export function VehicleList() {
             Araçlar {data && <span className="sayi font-semibold text-murekkep-3">{list.length}</span>}
           </h1>
         </div>
-        {(isAdmin || isInvestor || canTrade) && <Button onClick={() => setFormOpen(true)}>Araç ekle</Button>}
+        <div className="flex gap-2">
+          {isAdmin && <Button variant="secondary" onClick={() => setTradeOpen(true)}>Takas</Button>}
+          {(isAdmin || isInvestor || canTrade) && <Button onClick={() => setFormOpen(true)}>Araç ekle</Button>}
+        </div>
       </div>
 
       {isAdmin && <ShowroomShareBar />}
@@ -118,6 +123,10 @@ export function VehicleList() {
           onClose={() => setFormOpen(false)}
           onSaved={(d) => { setFormOpen(false); navigate(`/vehicles/${vehicleIdOf(d)}`); }}
         />
+      )}
+      {isAdmin && (
+        <TradeForm open={tradeOpen} onClose={() => setTradeOpen(false)}
+          onSaved={(t) => { setTradeOpen(false); navigate(`/vehicles/${t.incoming[0]?.vehicleId ?? t.outgoing[0].vehicleId}`); }} />
       )}
     </div>
   );

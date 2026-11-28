@@ -1,6 +1,8 @@
 import { apiFetch, publicFetch } from "./client";
 import type {
   LoanBalance,
+  TradeRequest,
+  TradeResponse,
   LoanRequest,
   HoldingsResponse,
   NetWorthResponse, AccountResponse, BodyPart, CategoryResponse, ContactRequest, ContactResponse, DashboardResponse, ExpenseRequest, ExpenseRoot,
@@ -75,6 +77,11 @@ export const api = {
   sellBasket: (request: BasketSaleRequest) => apiFetch<VehicleDetailAdmin>("/api/vehicles/basket-sale", json(request)),
   removeVehicle: (id: string) => apiFetch<void>(`/api/vehicles/${id}`, { method: "DELETE" }),
   undoSale: (id: string) => apiFetch<VehicleDetailAdmin>(`/api/vehicles/${id}/sale`, { method: "DELETE" }),
+  // Takas (yonetici): verilen stok araclari + gelen araclar + fark plani tek istekte; geri alma butunuyle
+  trades: () => apiFetch<TradeResponse[]>("/api/trades"),
+  trade: (id: string) => apiFetch<TradeResponse>(`/api/trades/${id}`),
+  addTrade: (request: TradeRequest) => apiFetch<TradeResponse>("/api/trades", json(request)),
+  undoTrade: (id: string) => apiFetch<void>(`/api/trades/${id}`, { method: "DELETE" }),
   paymentPlans: (id: string) => apiFetch<PaymentPlanResponse[]>(`/api/vehicles/${id}/payment-plans`),
   installments: (f: { status?: InstallmentStatus; direction?: PlanDirection; from?: string; to?: string } = {}) => {
     const p = new URLSearchParams();
