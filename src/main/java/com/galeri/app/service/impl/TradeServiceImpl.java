@@ -151,7 +151,7 @@ public class TradeServiceImpl implements TradeService {
 
         // ---- 1) verilen araclar: satis (tek arac plan, birden fazla sepet); takasla kapanan + (bizdeyse) fark
         List<InstallmentRequest> saleRows = new ArrayList<>();
-        saleRows.add(tradeRow(date, covered, "Takas: " + inLabel));
+        saleRows.add(tradeRow(date, covered, inLabel + " karşılığı"));
         if (diff > 0) saleRows.addAll(rows);
         UUID handledById = handledBy == null ? null : handledBy.getId();
         for (int k = 0; k < outs.size(); k++) {
@@ -177,7 +177,7 @@ public class TradeServiceImpl implements TradeService {
         }
 
         // ---- 2) gelen araclar: planli alis; takas satiri + (karsidaysa) fark
-        List<List<InstallmentRequest>> plans = incomingPlans(inValues, diff < 0 ? rows : List.of(), date, "Takas: " + outLabel);
+        List<List<InstallmentRequest>> plans = incomingPlans(inValues, diff < 0 ? rows : List.of(), date, outLabel + " karşılığı");
         List<UUID> inIds = new ArrayList<>();
         for (int k = 0; k < r.incoming().size(); k++) {
             VehicleRequest q = r.incoming().get(k);
