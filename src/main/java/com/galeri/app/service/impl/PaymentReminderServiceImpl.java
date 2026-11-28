@@ -157,6 +157,7 @@ public class PaymentReminderServiceImpl implements PaymentReminderService {
             case CASH -> "";
             case OPEN_ACCOUNT -> "açık hesap ";
             case CREDIT_CARD -> "kredi kartı ";
+            case TRADE -> "takas ";
         };
     }
 
