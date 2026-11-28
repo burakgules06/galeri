@@ -302,6 +302,8 @@ public class LedgerServiceImpl implements LedgerService {
                 || (original.getType() == LedgerEntryType.OPENING_BALANCE && planRepository.existsByOpeningEntryId(original.getId()))
                 || original.getSourceAccount().getType() == AccountType.PORTFOLIO
                 || original.getTargetAccount().getType() == AccountType.PORTFOLIO
+                || original.getSourceAccount().getType() == AccountType.TRADE
+                || original.getTargetAccount().getType() == AccountType.TRADE
                 || installmentRepository.existsByPaidEntryId(original.getId())
                 || original.getType() == LedgerEntryType.PARTNER_SALE_SETTLEMENT) {
             throw new LinkedEntryException();
@@ -360,6 +362,20 @@ public class LedgerServiceImpl implements LedgerService {
         LedgerEntry e = direction == PlanDirection.SALE
                 ? newEntry(payer.getTenantId(), LedgerEntryType.COLLECTION, balance, money, amountCents, date)
                 : newEntry(payer.getTenantId(), LedgerEntryType.PAYMENT, money, balance, amountCents, date);
+        e.setVehicle(vehicle);
+        e.setDescription(description);
+        return entryRepository.save(e);
+    }
+
+    @Override
+    @Transactional
+    public LedgerEntry writeTradeSettlement(PlanDirection direction, Vehicle vehicle, Contact contact, long amountCents,
+                                           LocalDate date, String description) {
+        Account trade = systemAccount(contact.getTenantId(), AccountType.TRADE);
+        Account balance = balanceAccount(contact);
+        LedgerEntry e = direction == PlanDirection.SALE
+                ? newEntry(contact.getTenantId(), LedgerEntryType.COLLECTION, balance, trade, amountCents, date)
+                : newEntry(contact.getTenantId(), LedgerEntryType.PAYMENT, trade, balance, amountCents, date);
         e.setVehicle(vehicle);
         e.setDescription(description);
         return entryRepository.save(e);
@@ -909,6 +925,7 @@ public class LedgerServiceImpl implements LedgerService {
                 case EXPENSE -> "Genel giderler";
                 case OPENING -> "Açılış bakiyeleri";
                 case PORTFOLIO -> "Çek / senet portföyü";
+                case TRADE -> "Takas";
                 default -> "Gelirler";
             });
             return accountRepository.save(a);

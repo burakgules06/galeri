@@ -40,4 +40,15 @@ public interface VehicleService {
 
     /** Toplu satis: ayni aliciya birden fazla arac, tek odeme plani. Ilk aracin detayini dondurur. */
     VehicleDetailAdmin sellBasket(BasketSaleRequest request);
+
+    // ---- takas (V40): sadece TradeService cagirir; takas satiri serbest, takas kilidi yok
+
+    /** Takasla gelen araci acar; planinda takas satiri (TRADE) olabilir. */
+    VehicleDetailAdmin createForTrade(VehicleRequest request);
+
+    /** Takasla satilan aracin satisini geri alir (takas geri alinirken). */
+    void undoSaleForTrade(UUID id);
+
+    /** Takasla gelen araci kaldirir (takas geri alinirken). */
+    void removeForTrade(UUID id);
 }

@@ -6,6 +6,10 @@ import com.galeri.app.exception.runtime.StaffCashOnlyException;
 import com.galeri.app.exception.runtime.InvalidBasketException;
 import com.galeri.app.exception.runtime.InvalidUserCounterpartyException;
 import com.galeri.app.exception.runtime.TransferLockedException;
+import com.galeri.app.exception.runtime.InvalidTradeException;
+import com.galeri.app.exception.runtime.TradeLockedException;
+import com.galeri.app.model.entity.TradeVehicle;
+import com.galeri.app.model.enums.TradeDirection;
 import com.galeri.app.model.request.CapitalRequests;
 import com.galeri.app.model.request.ShareRequest;
 import com.galeri.app.service.CapitalService;
@@ -92,6 +96,7 @@ public class VehicleServiceImpl implements VehicleService {
     private final CapitalService capitalService;
     private final com.galeri.app.service.LoanService loanService;
     private final Clock clock;
+    private final com.galeri.app.repository.TradeVehicleRepository tradeVehicleRepository;
 
     // ------------------------------------------------------------------ okuma
 
@@ -223,9 +228,21 @@ public class VehicleServiceImpl implements VehicleService {
     @Override
     @Transactional
     public VehicleDetailAdmin create(VehicleRequest request) {
-        UUID tenantId = CurrentUser.tenantId();
+        rejectTradeRows(request.purchasePlan());
         if (CurrentUser.isInvestor()) request = investorPurchase(request);
         if (CurrentUser.isStaff()) request = staffPurchase(request);
+        return doCreate(request);
+    }
+
+    // Takasla gelen arac (V40): plan takas servisinden gelir, takas satiri (TRADE) burada serbest
+    @Override
+    @Transactional
+    public VehicleDetailAdmin createForTrade(VehicleRequest request) {
+        return doCreate(request);
+    }
+
+    private VehicleDetailAdmin doCreate(VehicleRequest request) {
+        UUID tenantId = CurrentUser.tenantId();
         String plate = PlateUtil.normalize(request.plate());
         if (vehicleRepository.existsByTenantIdAndPlateAndStatus(tenantId, plate, VehicleStatus.IN_STOCK)) {
             throw new PlateAlreadyInStockException();
@@ -249,7 +266,11 @@ public class VehicleServiceImpl implements VehicleService {
     @Override
     @Transactional
     public VehicleDetailAdmin update(UUID id, VehicleRequest request) {
+        rejectTradeRows(request.purchasePlan());
         Vehicle vehicle = getVehicle(id);
+        if (tradeVehicleRepository.existsByVehicleIdAndDirection(id, TradeDirection.IN) && tradePurchaseChanged(vehicle, request)) {
+            throw new TradeLockedException("Bu araç takasla geldi; alış bedeli, tarihi, satıcısı değiştirilemez ve konsinye olamaz. Gerekirse takası geri alın.");
+        }
         String plate = PlateUtil.normalize(request.plate());
         boolean plateChanged = !plate.equals(vehicle.getPlate());
         if (plateChanged && vehicle.getStatus() == VehicleStatus.IN_STOCK
@@ -312,6 +333,7 @@ public class VehicleServiceImpl implements VehicleService {
     @Override
     @Transactional
     public VehicleDetailAdmin sell(UUID id, VehicleSaleRequest request) {
+        rejectTradeRows(request.installments());
         Vehicle vehicle = getVehicle(id);
         if (CurrentUser.isInvestor()) {
             if (!investorOwns(vehicle)) throw new AccessDeniedException("Bu arac sermayedara ait degil");
@@ -340,6 +362,19 @@ public class VehicleServiceImpl implements VehicleService {
     @Override
     @Transactional
     public void remove(UUID id) {
+        if (tradeVehicleRepository.existsByVehicleIdAndDirection(id, TradeDirection.IN)) {
+            throw new TradeLockedException("Bu araç takasla geldi. Kaldırmak için takası geri alın.");
+        }
+        doRemove(id);
+    }
+
+    @Override
+    @Transactional
+    public void removeForTrade(UUID id) {
+        doRemove(id);
+    }
+
+    private void doRemove(UUID id) {
         Vehicle vehicle = getVehicle(id);
         if (vehicle.getStatus() != VehicleStatus.IN_STOCK) {
             throw new VehicleNotRemovableException("Satılmış araç kaldırılamaz. Önce satışı geri alın.");
@@ -358,6 +393,19 @@ public class VehicleServiceImpl implements VehicleService {
     @Override
     @Transactional
     public VehicleDetailAdmin undoSale(UUID id) {
+        if (tradeVehicleRepository.existsByVehicleIdAndDirection(id, TradeDirection.OUT)) {
+            throw new TradeLockedException("Bu araç takasla satıldı. Satışı geri almak için takası geri alın.");
+        }
+        return doUndoSale(id);
+    }
+
+    @Override
+    @Transactional
+    public void undoSaleForTrade(UUID id) {
+        doUndoSale(id);
+    }
+
+    private VehicleDetailAdmin doUndoSale(UUID id) {
         Vehicle vehicle = getVehicle(id);
         // Toplu satista sepetin butun araclari birlikte geri alinir
         List<UUID> basket = paymentPlanService.basketVehicleIds(vehicle.getId());
@@ -390,6 +438,7 @@ public class VehicleServiceImpl implements VehicleService {
     @Override
     @Transactional
     public VehicleDetailAdmin sellBasket(BasketSaleRequest r) {
+        rejectTradeRows(r.installments());
         UUID tenantId = CurrentUser.tenantId();
         List<UUID> ids = r.items().stream().map(BasketSaleRequest.Item::vehicleId).toList();
         if (ids.size() < 2 || new HashSet<>(ids).size() != ids.size()) throw new InvalidBasketException();
@@ -728,6 +777,22 @@ public class VehicleServiceImpl implements VehicleService {
         vehicle.setSaleCapitalEntryId(null);
     }
 
+    /** Takas satiri (TRADE) sadece takas kaydinda olusur; arac formundan, satistan gelemez. */
+    private static void rejectTradeRows(List<InstallmentRequest> rows) {
+        if (rows != null && rows.stream().anyMatch(i -> i.method() == com.galeri.app.model.enums.PaymentMethod.TRADE)) {
+            throw new InvalidTradeException("Takas sadece takas ekranından girilir");
+        }
+    }
+
+    /** Takasla gelen aracin alis bilgisi takastan gelir: bedel, tarih, satici degismez; konsinye olamaz. */
+    private static boolean tradePurchaseChanged(Vehicle v, VehicleRequest r) {
+        return !java.util.Objects.equals(v.getActualPurchaseCents(), r.actualPurchaseCents())
+                || !v.getPurchaseDate().equals(r.purchaseDate())
+                || r.ownershipOrDefault() == Ownership.CONSIGNMENT
+                || r.sellerUserId() != null
+                || v.getSeller() == null || !v.getSeller().getId().equals(r.sellerId());
+    }
+
     /** Devirle acilan kayitta alis bilgisi devirden gelir. */
     private static boolean transferPurchaseChanged(Vehicle v, VehicleRequest r) {
         return !java.util.Objects.equals(v.getActualPurchaseCents(), r.actualPurchaseCents())
@@ -850,7 +915,9 @@ public class VehicleServiceImpl implements VehicleService {
                         .filter(LedgerService.CapitalEntryInfo::active).map(LedgerService.CapitalEntryInfo::amountCents).orElse(null),
                 userSummary(v.getBuyerUser()), v.getTransferFromVehicleId(),
                 vehicleRepository.findByTransferFromVehicleId(v.getId()).map(Vehicle::getId).orElse(null),
-                v.getPurchasePocketCents());
+                v.getPurchasePocketCents(),
+                tradeVehicleRepository.findByVehicleIdAndDirection(v.getId(), TradeDirection.IN).map(TradeVehicle::getTradeId).orElse(null),
+                tradeVehicleRepository.findByVehicleIdAndDirection(v.getId(), TradeDirection.OUT).map(TradeVehicle::getTradeId).orElse(null));
     }
 
     private static ContactSummary userSummary(PanelUser u) {
