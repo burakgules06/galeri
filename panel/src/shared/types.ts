@@ -135,6 +135,37 @@ export interface VehicleDetailAdmin {
   transferFromVehicleId: string | null;    // "satmak icin al" ile gelen kayit: eski kayit
   transferToVehicleId: string | null;      // satilan kayit: alanin stogundaki yeni kayit
   pocketCents: number;                     // dukkan sahibinin cebinden odedigi kisim (kasadan cikmadi, sermayesine eklendi)
+  boughtInTradeId: string | null;          // takasla geldiyse takasi
+  soldInTradeId: string | null;            // takasla satildiysa takasi
+}
+
+/** Takas: ayni kisiyle ayni gun stoktan arac verip arac almak. Gelen araclar arac formundaki bilgilerle; takas degeri actualPurchaseCents. */
+export interface TradeRequest {
+  tradeDate: string;
+  contactId: string;
+  handledById: string | null;
+  outgoing: { vehicleId: string; valueCents: number }[];
+  incoming: VehicleRequest[];
+  difference: InstallmentRequest[];   // toplami |verilenler - gelenler|; fark yoksa bos
+  description: string | null;
+}
+
+export interface TradeItem {
+  vehicleId: string; plate: string; make: string; model: string; modelYear: number; status: VehicleStatus; valueCents: number;
+}
+
+/** differenceCents = verilenler - gelenler: arti ise kisi bize oder, eksi ise biz kisiye oderiz. */
+export interface TradeResponse {
+  id: string;
+  tradeDate: string;
+  contact: ContactSummary;
+  handledBy: StaffSummary | null;
+  description: string | null;
+  outgoing: TradeItem[];
+  incoming: TradeItem[];
+  outgoingCents: number;
+  incomingCents: number;
+  differenceCents: number;
 }
 
 // Ana tur: musteri / alis yaptiklarim (arac aldigimiz kisi) / tedarikci. Bicim (type): bireysel / tuzel.
@@ -234,7 +265,8 @@ export interface SaleRequest {
 
 // ---- Odeme plani ve taksitler (sadece ADMIN). Tutarlar kurus. ----
 export type PlanDirection = "SALE" | "PURCHASE";
-export type PaymentMethod = "CASH" | "TRANSFER" | "PROMISSORY_NOTE" | "INSTITUTION" | "CHEQUE" | "OPEN_ACCOUNT" | "CREDIT_CARD";
+// TRADE: takasla kapanan kisim (sadece takas kaydinda olusur, aninda odenmis; tek basina geri alinmaz)
+export type PaymentMethod = "CASH" | "TRANSFER" | "PROMISSORY_NOTE" | "INSTITUTION" | "CHEQUE" | "OPEN_ACCOUNT" | "CREDIT_CARD" | "TRADE";
 export type InstallmentStatus = "PAID" | "OVERDUE" | "UPCOMING";
 export interface VehicleRef { id: string; plate: string; make: string; model: string }
 

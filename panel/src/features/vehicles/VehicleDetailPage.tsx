@@ -14,6 +14,8 @@ import { SaleForm } from "./SaleForm";
 import { ShowroomCard } from "./ShowroomCard";
 import { IncomeForm } from "../ledger/IncomeForm";
 import { StaffSaleForm } from "./StaffSaleForm";
+import { TradeCard } from "./TradeCard";
+import { TradeForm } from "./TradeForm";
 import { VehicleForm } from "./VehicleForm";
 import { BulkExpenseForm } from "../ledger/BulkExpenseForm";
 import { ExpenseForm } from "../ledger/ExpenseForm";
@@ -29,7 +31,7 @@ const STATUS_PILL: Record<VehicleStatus, string> = {
 
 export function VehicleDetailPage({ id }: { id: string }) {
   const { data, setData, error, reload } = useLoad(() => api.vehicle(id), [id]);
-  const [form, setForm] = useState<"edit" | "sell" | null>(null);
+  const [form, setForm] = useState<"edit" | "sell" | "trade" | null>(null);
   const [staffExpense, setStaffExpense] = useState(false);   // yetkili calisan: araca masraf (tutari sonra gormez)
   const [staffExpenseSaved, setStaffExpenseSaved] = useState(false);
   const { isAdmin, isInvestor, canTrade, canAddExpense } = useAuth();   // sermayedar kendi aracini fiyatlariyla gorur; sadece satar ve masraf ekler
@@ -82,7 +84,8 @@ export function VehicleDetailPage({ id }: { id: string }) {
         {admin && (
           <div className="flex gap-2">
             {!isInvestor && <Button variant="secondary" onClick={() => setForm("edit")}>Düzenle</Button>}
-            {!isInvestor && v.status === "IN_STOCK" && <Button variant="quiet" className="text-tehlike" onClick={remove}>Kaldır</Button>}
+            {!isInvestor && v.status === "IN_STOCK" && !admin.boughtInTradeId && <Button variant="quiet" className="text-tehlike" onClick={remove}>Kaldır</Button>}
+            {!isInvestor && v.status === "IN_STOCK" && <Button variant="secondary" onClick={() => setForm("trade")}>Takas</Button>}
             {v.status === "IN_STOCK" && <Button onClick={() => setForm("sell")}>Satıldı olarak işaretle</Button>}
           </div>
         )}
@@ -162,6 +165,12 @@ export function VehicleDetailPage({ id }: { id: string }) {
               vehicle={v} ownerName={admin.consignor?.name} />
           )}
 
+          {/* Takas: aracin geldigi ve / veya verildigi takas; geri alma buradan */}
+          {admin && !isInvestor && [admin.soldInTradeId, admin.boughtInTradeId].filter((t): t is string => !!t).map((t) => (
+            <TradeCard key={t} tradeId={t} vehicleId={v.id}
+              onUndone={(removed) => { if (removed) window.location.hash = "#/vehicles"; else reload(); }} />
+          ))}
+
           {admin && v.ownership !== "CONSIGNMENT" && (
             <PaymentPlanCard key={`purchase-${admin.actualPurchaseCents}-${admin.seller?.id}-${v.purchaseDate}`} vehicleId={v.id}
               direction="PURCHASE" onChanged={reload} />
@@ -169,7 +178,7 @@ export function VehicleDetailPage({ id }: { id: string }) {
 
           {admin && v.status !== "IN_STOCK" && (
             <PaymentPlanCard key={`${v.status}-${admin.salePriceCents}`} vehicleId={v.id} onChanged={reload}
-              onUndone={(d) => setData(d)} />
+              onUndone={(d) => setData(d)} tradeLocked={!!admin.soldInTradeId} />
           )}
         </div>
 
@@ -193,6 +202,9 @@ export function VehicleDetailPage({ id }: { id: string }) {
         onSaved={(d) => { setData(d); setForm(null); }} />}
       {admin && <SaleForm open={form === "sell"} onClose={() => setForm(null)} vehicle={admin}
         onSaved={(d) => { setData(d); setForm(null); }} />}
+      {admin && !isInvestor && <TradeForm open={form === "trade"} onClose={() => setForm(null)}
+        initialVehicle={{ id: v.id, plate: v.plate, make: v.make, model: v.model, purchaseDate: v.purchaseDate }}
+        onSaved={() => { setForm(null); reload(); }} />}
       {!admin && canAddExpense && <ExpenseForm open={staffExpense} vehicle={v} onClose={() => setStaffExpense(false)}
         onSaved={() => { setStaffExpense(false); setStaffExpenseSaved(true); }} />}
       {!admin && canTrade && <StaffSaleForm open={form === "sell"} onClose={() => setForm(null)} vehicle={v}

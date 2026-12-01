@@ -61,7 +61,7 @@ export function InstallmentRow({ i, onChange, showVehicle = true, showPayer = tr
         <div className="min-w-0 grow">
           <div className="flex items-center gap-2 flex-wrap">
             {showPayer && <span className="font-semibold text-[15.5px] truncate">{i.payer.name}</span>}
-            {!showPayer && <span className="font-semibold text-[15px]">{i.downPayment ? (i.count === 1 ? "Peşin" : "Peşinat") : `${i.number}. taksit`}</span>}
+            {!showPayer && <span className="font-semibold text-[15px]">{i.method === "TRADE" ? "Takas" : i.downPayment ? (i.count === 1 ? "Peşin" : "Peşinat") : `${i.number}. taksit`}</span>}
             <span className={`text-[12px] font-semibold rounded-full px-2 py-0.5 ${PILL[i.status]}`}>
               {i.endorsedTo ? `Ciro: ${i.endorsedTo.name}` : dueLabel(i)}
             </span>
@@ -83,7 +83,7 @@ export function InstallmentRow({ i, onChange, showVehicle = true, showPayer = tr
             {i.drawerName && <span className="text-murekkep-3">keşideci {i.drawerName}</span>}
             {i.description && <span className="max-w-full break-words text-murekkep-2">{i.description}</span>}
             {i.holder && <span className="text-[12px] font-semibold text-plaka-koyu bg-plaka-acik rounded px-1.5 py-0.5">{i.holder.name}</span>}
-            {showPayer && <><span className="text-murekkep-3">·</span><span>{i.downPayment ? "Peşinat" : `${i.number}/${i.installmentCount}`}</span></>}
+            {showPayer && <><span className="text-murekkep-3">·</span><span>{i.method === "TRADE" ? "Takas" : i.downPayment ? "Peşinat" : `${i.number}/${i.installmentCount}`}</span></>}
             {showPayer && i.payer.phone && <span className="sayi text-[14px] text-murekkep-3">{formatPhone(i.payer.phone)}</span>}
           </div>
         </div>
@@ -107,7 +107,8 @@ export function InstallmentRow({ i, onChange, showVehicle = true, showPayer = tr
             <div className="flex gap-1.5">
               {instrument && <Button variant="quiet" className="h-9 text-tehlike" onClick={() => setPanel("bounce")}>Karşılıksız</Button>}
               <Button variant="quiet" className="h-9" aria-label="Açıklamayı düzenle" onClick={() => setPanel("edit")}>Düzenle</Button>
-              <Button variant="quiet" className="h-9" onClick={() => setPanel("undo")}>Geri al</Button>
+              {/* Takas satiri tek basina geri alinmaz: takas butunuyle geri alinir (arac sayfasindaki Takas karti) */}
+              {i.method !== "TRADE" && <Button variant="quiet" className="h-9" onClick={() => setPanel("undo")}>Geri al</Button>}
             </div>
           )}
         </div>
