@@ -456,7 +456,7 @@ Her adım ayrı bir PR; her biri bittiğinde galericiye gösterilebilir.
 
 - Konsinye araçlardan alınan komisyon sermaye havuzunun kârına giriyor mu? (Galerici "sonra konuşalım" dedi. Şimdilik INCOME'a yazılır ve dönem kârına dahil gösterilir; değişirse sadece rapor değişir. Ana ekranda ve raporlarda komisyon
   araç kârından ayrı satırda gösterilir.)
-- Takas yapılıyor mu? (Sorulmadı. Gerekirse: alıcının verdiği araç yeni bir IN_STOCK araç olur, değeri alıcının carisinden düşülür.)
+- Takas: yapıldı (V40), bkz. "Takas" bölümü.
 - Ana ekranda ne görünecek? (İlk hali yapıldı, bkz. §8b; galericiye gösterilip geri bildirimle şekillenecek.)
 
 ## 14. İsimlendirme sözlüğü
@@ -528,3 +528,28 @@ Ortak alıcılı araç satışında ödeme planı satırı, sermaye kaynaklı tu
 - **Araca bağlıysa** o aracın kârına eklenir, aracın **satış dönemine** (masraflar gibi). Ortak araçta ortaklara pay edilmez, havuzun.
 - **Araca bağlı değilse** dönem kârında ayrı satır "Diğer kazançlar", **giriş tarihine** göre, kategori kırılımıyla.
 - Dönem net kârı = araç kârı + konsinye komisyonu + diğer kazançlar − genel giderler.
+
+## Takas (V40)
+
+Aynı kişiyle aynı gün stoktan bir ya da birkaç araç verip bir ya da birkaç araç almak; tek ekrandan, tek transaction'da.
+
+- **Kayıt:** `trade` (kişi, tarih, takası yapan çalışan) ve `trade_vehicle` (araç, yön `OUT` verdiğimiz / `IN` aldığımız, takas değeri).
+  Bir araç en fazla bir takasta verilir ve en fazla bir takasla gelir.
+- **Verilen araçlar** bugünkü satış gibi: tek araçsa satış planı, birden fazlaysa toplu satış (sepet). `VEHICLE_SALE` INCOME → BALANCE(kişi).
+  Ortak / konsinye araç kuralları aynen geçerli (paylar sermayede kalır, konsinyede sahibine borç).
+- **Gelen araçlar** bugünkü planlı alış gibi: `VEHICLE_PURCHASE` BALANCE(kişi) → VEHICLE, satıcı takas yapılan kişi. Galerinin ya da
+  ortaklı olur; **konsinye olamaz** (aracı satın alıyoruz). Resmi alış bedeli boşsa takas değeri.
+- **Takasla kapanan kısım** (verilenlerle alınanların küçüğü) planlarda `TRADE` yöntemli taksittir, anında ödenmiş (`down_payment`):
+  satışta `COLLECTION` BALANCE(kişi) → TRADE, alışta `PAYMENT` TRADE → BALANCE(kişi). İki taraf eşit, `TRADE` ara hesabının
+  bakiyesi hep 0; kişinin carisinde sadece fark kalır. `TRADE` taksiti tek başına geri alınmaz, normal satış / alışta girilemez.
+- **Fark** bugünkü ödeme yöntemleriyle (peşin, senet, çek, kredi …):
+  - Verdiklerimiz fazlaysa kişi öder; fark satırları verilen araçların satış planında.
+  - Aldıklarımız fazlaysa biz öderiz; fark satırları gelen araçların alış planlarında. Birden fazla gelen araçta satırlar en değerli
+    araçtan başlayarak yerleşir, aracın bedelini aşan satır bölünür; aracın kalanı takas satırıdır.
+- **Ortak gelen araç:** takas satırı nakit ödeme gibi sahiplik paylarına bölünür (ortağın payı sermayesinden ya da cebinden, katkı
+  kuralları aynı; `contributingPayments` takas hesabından ödenen taksiti kasadan ödenmiş sayar).
+- **Geri alma** takasın bütünüyle: takas günü ödenenler (takas satırları, peşin fark) kendiliğinden geri alınır, verilenler stoka
+  döner, gelenler kaldırılır. Gelen araç satılmışsa (1073) ya da farktan sonradan tahsilat / ödeme yapılmışsa (1074) geri alınmaz.
+  Takasla satılan araç tek başına "satışı geri al", takasla gelen araç tek başına "kaldır" yapılamaz (1073); takasla gelen aracın
+  alış bedeli, tarihi ve satıcısı araç formundan değişmez.
+- API: `POST/GET /api/trades`, `GET/DELETE /api/trades/{id}` (sadece yönetici). Araç detayında `boughtInTradeId` / `soldInTradeId`.

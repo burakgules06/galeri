@@ -89,6 +89,7 @@ class VehicleServiceImplTest {
     @Mock private com.galeri.app.service.CapitalService capitalService;
     @Mock private com.galeri.app.service.LoanService loanService;
     @Mock private CatalogEntryRepository catalogEntryRepository;
+    @Mock private com.galeri.app.repository.TradeVehicleRepository tradeVehicleRepository;
     private CatalogServiceImpl catalog;
 
     // "Su an": 1 Temmuz 2026, 09:00 Istanbul (06:00 UTC)
@@ -104,7 +105,8 @@ class VehicleServiceImplTest {
     void setUp() {
         catalog = new CatalogServiceImpl(catalogEntryRepository);   // gercek katalog (vehicles.json), eklemeler mock
         service = new VehicleServiceImpl(vehicleRepository, vehiclePartRepository, equipmentRepository, contactRepository, panelUserRepository,
-                ledgerService, paymentPlanService, catalog, coOwnershipService, capitalService, loanService, clock);
+                ledgerService, paymentPlanService, catalog, coOwnershipService, capitalService, loanService, clock,
+                tradeVehicleRepository);
         buyer = new Contact();
         buyer.setId(UUID.randomUUID());
         buyer.setTenantId(tenantId);

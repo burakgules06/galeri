@@ -75,4 +75,8 @@ public class ErrorMessageConstant {
     public static final int BANK_ACCOUNT_NOT_REMOVABLE = 1069;
     public static final int CLOSED_ACCOUNT = 1070;
     public static final int LOAN_EXCEEDED = 1071;
+    // Takas (V40): eksik / tutarsiz takas bilgisi; takasa bagli kaydin tek basina degistirilmesi; geri almadan once yapilmis odeme
+    public static final int INVALID_TRADE = 1072;
+    public static final int TRADE_LOCKED = 1073;
+    public static final int TRADE_HAS_PAYMENTS = 1074;
 }

@@ -9,6 +9,8 @@ import com.galeri.app.exception.runtime.InvalidPartialAmountException;
 import com.galeri.app.exception.runtime.InstallmentAlreadyPaidException;
 import com.galeri.app.exception.runtime.InstallmentNotPaidException;
 import com.galeri.app.exception.runtime.InvalidAccountException;
+import com.galeri.app.exception.runtime.InvalidTradeException;
+import com.galeri.app.exception.runtime.TradeLockedException;
 import com.galeri.app.exception.runtime.InvalidPayerException;
 import com.galeri.app.exception.runtime.PlanNotRemovableException;
 import com.galeri.app.exception.runtime.NotAPartnerException;
@@ -124,9 +126,10 @@ public class PaymentPlanServiceImpl implements PaymentPlanService {
         for (InstallmentRequest row : rows) {
             payers.add(payer(row, buyer, tenantId));
             if (row.endorseInstallmentId() != null) throw new InvalidEndorseTargetException();   // elden evrak sadece alista
-            if (row.paidNow() && row.accountId() == null) {
+            if (row.paidNow() && row.accountId() == null && row.method() != PaymentMethod.TRADE) {
                 throw new InvalidAccountException();
             }
+            if (row.method() == PaymentMethod.TRADE && !row.paidNow()) throw new InvalidTradeException("Takas satırı ödenmiş olmalı");
         }
 
         // Satis hareketi odeyen basina: Evim / kredi kismi alicinin degil kurumun carisine yazilir.
@@ -210,9 +213,10 @@ public class PaymentPlanServiceImpl implements PaymentPlanService {
         for (InstallmentRequest row : rows) {
             payers.add(payer(row, buyer, tenantId));
             if (row.endorseInstallmentId() != null) throw new InvalidEndorseTargetException();   // elden evrak sadece alista
-            if (row.paidNow() && row.accountId() == null) {
+            if (row.paidNow() && row.accountId() == null && row.method() != PaymentMethod.TRADE) {
                 throw new InvalidAccountException();
             }
+            if (row.method() == PaymentMethod.TRADE && !row.paidNow()) throw new InvalidTradeException("Takas satırı ödenmiş olmalı");
         }
 
         // Satis hareketi arac ve odeyen basina: odeyenlerin tutarlari araclarin bedellerine sirayla dagitilir (selale).
@@ -317,7 +321,10 @@ public class PaymentPlanServiceImpl implements PaymentPlanService {
         Map<UUID, Installment> instruments = new LinkedHashMap<>();
         for (InstallmentRequest row : sorted) {
             payees.add(payer(row, seller, vehicle.getTenantId()));
-            if (row.paidNow() && row.accountId() == null) throw new InvalidAccountException();
+            if (row.paidNow() && row.accountId() == null && row.method() != PaymentMethod.TRADE) throw new InvalidAccountException();
+            if (row.method() == PaymentMethod.TRADE && (!row.paidNow() || row.endorseInstallmentId() != null)) {
+                throw new InvalidTradeException("Takas satırı ödenmiş olmalı");
+            }
             if (row.endorseInstallmentId() != null) instruments.put(row.endorseInstallmentId(), endorsableInstrument(row));
         }
         if (instruments.size() != sorted.stream().filter(r -> r.endorseInstallmentId() != null).count()) {
@@ -387,8 +394,11 @@ public class PaymentPlanServiceImpl implements PaymentPlanService {
                 i.setDrawerName(instrument.getDrawerName());
             }
             if (row.paidNow()) {
-                LedgerEntry e = ledgerService.writeSettlement(PlanDirection.PURCHASE, vehicle, payees.get(k), row.accountId(),
-                        row.amountCents(), vehicle.getPurchaseDate(), sorted.size() == 1 && paid.isEmpty() ? "Peşin ödeme" : "Peşinat");
+                LedgerEntry e = row.method() == PaymentMethod.TRADE
+                        ? ledgerService.writeTradeSettlement(PlanDirection.PURCHASE, vehicle, payees.get(k), row.amountCents(),
+                                vehicle.getPurchaseDate(), "Takas")
+                        : ledgerService.writeSettlement(PlanDirection.PURCHASE, vehicle, payees.get(k), row.accountId(),
+                                row.amountCents(), vehicle.getPurchaseDate(), sorted.size() == 1 && paid.isEmpty() ? "Peşin ödeme" : "Peşinat");
                 i.setPaidEntryId(e.getId());
                 i.setPaidAt(now());
                 i.setDownPayment(true);
@@ -497,6 +507,9 @@ public class PaymentPlanServiceImpl implements PaymentPlanService {
             if (h.getTenant() == null || !h.getTenant().getId().equals(tenantId)) throw new SourceNotBelongToTenantException();
             if (!"INVESTOR".equals(h.getRole())) throw new NotAPartnerException();
             holder = h.getId();
+        }
+        if (r.installments().stream().anyMatch(row -> row.method() == PaymentMethod.TRADE)) {
+            throw new InvalidTradeException("Takas sadece takas ekranından girilir");
         }
         long total = r.installments().stream().mapToLong(InstallmentRequest::amountCents).sum();
         LedgerEntry opening = ledgerService.writeOpenItems(contact, r.direction(), total, r.date());
@@ -719,6 +732,8 @@ public class PaymentPlanServiceImpl implements PaymentPlanService {
     public InstallmentResponse undo(UUID installmentId) {
         Installment i = getInstallment(installmentId);
         if (!i.isPaid()) throw new InstallmentNotPaidException();
+        // Takasla kapanan satir tek basina geri alinmaz: takas butunuyle geri alinir
+        if (i.getMethod() == PaymentMethod.TRADE) throw new TradeLockedException("Bu satır takasla kapandı. Geri almak için takası geri alın.");
         // Ciro iki taksiti birlikte kapatir: hangisinden geri alinirsa alinsin ciro butunuyle geri alinir
         if (i.isEndorsed()) {
             undoEndorsement(i);
@@ -950,6 +965,10 @@ public class PaymentPlanServiceImpl implements PaymentPlanService {
     // ------------------------------------------------------------------ yardimcilar
 
     private LedgerEntry settle(Installment i, PlanDirection direction, Vehicle vehicle, UUID accountId, LocalDate date, String description) {
+        // Takasla kapanan satir kasaya / bankaya degil takas ara hesabina yazilir
+        if (i.getMethod() == PaymentMethod.TRADE) {
+            return ledgerService.writeTradeSettlement(direction, vehicle, i.getPayer(), i.getAmountCents(), date, "Takas");
+        }
         return ledgerService.writeSettlement(direction, vehicle, i.getPayer(), accountId, i.getAmountCents(), date, description);
     }
 
@@ -970,6 +989,7 @@ public class PaymentPlanServiceImpl implements PaymentPlanService {
                 case OPEN_ACCOUNT -> "Açık hesap ödemesi";
                 case CHEQUE -> "Çek ödemesi";
                 case CREDIT_CARD -> "Kredi kartı ödemesi";
+                case TRADE -> "Takas";
                 default -> "Ödeme";
             };
         }
@@ -979,6 +999,7 @@ public class PaymentPlanServiceImpl implements PaymentPlanService {
             case CHEQUE -> "Çek tahsilatı";
             case INSTITUTION -> "Kurum ödemesi";
             case CREDIT_CARD -> "Kredi kartı tahsilatı";
+            case TRADE -> "Takas";
             default -> "Tahsilat";
         };
     }

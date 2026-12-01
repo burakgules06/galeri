@@ -95,6 +95,13 @@ public interface LedgerService {
 
     // ------------------------------------------------------------------ odeme plani (PaymentPlanService cagirir)
 
+    /**
+     * Takasla kapanan taksit (V40): satista BALANCE(kisi) -> TRADE (tahsilat), alista TRADE -> BALANCE(kisi) (odeme).
+     * Takasin iki tarafi ayni tutarda yazildigi icin ara hesabin bakiyesi 0 kalir.
+     */
+    LedgerEntry writeTradeSettlement(com.galeri.app.model.enums.PlanDirection direction, Vehicle vehicle, Contact contact,
+                                     long amountCents, LocalDate date, String description);
+
     /** Satis: INCOME -> BALANCE(odeyen). Odeyenin carisi yoksa acilir. */
     LedgerEntry writeSale(Vehicle vehicle, Contact payer, long amountCents, LocalDate date);
 
