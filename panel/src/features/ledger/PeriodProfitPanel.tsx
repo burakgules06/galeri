@@ -5,7 +5,7 @@ import { api } from "../../api/galeri";
 import { addDaysIso, formatDate, shortDate, tl, todayIso } from "../../shared/format";
 import type { PeriodProfit, PersonProfit } from "../../shared/types";
 import { useLoad } from "../../shared/useLoad";
-import { Empty, ErrorBox, Field, inputClass, Segment } from "../../shared/ui/Common";
+import { Empty, ErrorBox, Field, inputClass, Modal, Segment } from "../../shared/ui/Common";
 import { OtherIncomeDetails } from "./OtherIncomeDetails";
 import { Plate } from "../../shared/ui/Plate";
 import { StatTile } from "../../shared/ui/StatTile";
@@ -34,6 +34,7 @@ export function PeriodProfitPanel() {
   const [[from, to], setPeriod] = useState<[string, string]>(() => range("year"));
   const { data, error } = useLoad(() => api.periodProfit(from, to), [from, to]);
   const [details, setDetails] = useState(false);   // "Diger kazanclar" detayi
+  const [people, setPeople] = useState(false);     // net karin kisi kisi dokumu
 
   const choose = (p: Preset) => {
     setPreset(p);
@@ -59,15 +60,15 @@ export function PeriodProfitPanel() {
       </section>
 
       <ErrorBox message={error} />
-      {data && <ProfitSummary p={data} onOtherIncomes={() => setDetails(true)} />}
+      {data && <ProfitSummary p={data} onOtherIncomes={() => setDetails(true)} onPeople={() => setPeople(true)} />}
       {details && <OtherIncomeDetails from={from} to={to} onClose={() => setDetails(false)} />}
-      {data && data.people.length > 0 && <PeopleProfit people={data.people} />}
+      {people && data && <PeopleProfit people={data.people} from={from} to={to} onClose={() => setPeople(false)} />}
       {data && <SoldList p={data} />}
     </div>
   );
 }
 
-function ProfitSummary({ p, onOtherIncomes }: { p: PeriodProfit; onOtherIncomes: () => void }) {
+function ProfitSummary({ p, onOtherIncomes, onPeople }: { p: PeriodProfit; onOtherIncomes: () => void; onPeople: () => void }) {
   return (
     <>
       <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
@@ -82,7 +83,8 @@ function ProfitSummary({ p, onOtherIncomes }: { p: PeriodProfit; onOtherIncomes:
         <StatTile label="Genel giderler" value={tl(p.generalExpenseCents)} tone={p.generalExpenseCents > 0 ? "negative" : "neutral"}
           />
         <StatTile label={p.netCents >= 0 ? "Net kâr" : "Net zarar"} value={tl(Math.abs(p.netCents))} tone={p.netCents >= 0 ? "positive" : "negative"}
-          />
+          onClick={p.people.length ? onPeople : undefined} actionLabel="Kişi kişi kâr"
+          sub={p.people.length > 1 ? `Kişi kişi: ${p.people.length} kişi` : undefined} />
       </div>
 
       {p.otherIncomes.length > 0 && (
@@ -105,19 +107,22 @@ function ProfitSummary({ p, onOtherIncomes }: { p: PeriodProfit; onOtherIncomes:
   );
 }
 
-// Donemin kari kisi kisi: dukkan sahibi galerinin net karini, ortaklar donemde satilan ortak araclardaki paylarini alir
-function PeopleProfit({ people }: { people: PersonProfit[] }) {
+// Donemin kari kisi kisi ("Net kar" kartina tiklayinca): dukkan sahibi galerinin net karini, ortaklar donemde satilan ortak
+// araclardaki paylarini alir
+function PeopleProfit({ people, from, to, onClose }: { people: PersonProfit[]; from: string; to: string; onClose: () => void }) {
   const total = people.reduce((t, p) => t + p.profitCents, 0);
   return (
-    <section className="kart p-4 md:p-5">
-      <div className="flex items-baseline justify-between gap-3 mb-3">
-        <h2 className="font-cond font-bold text-[21px] tracking-tight">Kişi kişi kâr</h2>
-        <span className="text-[13px] text-murekkep-2">Toplam <span className="sayi font-semibold text-murekkep">{tl(total)}</span></span>
+    <Modal title="Kişi kişi kâr" open onClose={onClose} size="xl">
+      <div className="space-y-4">
+        <div className="flex items-baseline justify-between gap-3">
+          <p className="text-[14px] text-murekkep-2">{formatDate(from)} – {formatDate(to)}</p>
+          <span className="text-[13px] text-murekkep-2">Toplam <span className="sayi font-semibold text-murekkep">{tl(total)}</span></span>
+        </div>
+        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+          {people.map((p) => <PersonCard key={p.userId} p={p} />)}
+        </div>
       </div>
-      <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-        {people.map((p) => <PersonCard key={p.userId} p={p} />)}
-      </div>
-    </section>
+    </Modal>
   );
 }
 
