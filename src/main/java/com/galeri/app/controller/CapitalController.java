@@ -84,6 +84,14 @@ public class CapitalController {
         return responseService.success(capitalService.periodProfit(from, to));
     }
 
+    // "Diger kazanclar" kartinin detayi: donemdeki hareketler tek tek
+    @GetMapping("/reports/period-profit/other-incomes")
+    public GenericResponse<java.util.List<LedgerEntryResponse>> otherIncomes(
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
+        return responseService.success(ledgerService.otherIncomeEntries(from, to));
+    }
+
     @PostMapping("/profit-allocations")
     public GenericResponse<LedgerEntryResponse> allocate(@Valid @RequestBody CapitalRequests.Allocation request) {
         return responseService.success(capitalService.allocate(request));

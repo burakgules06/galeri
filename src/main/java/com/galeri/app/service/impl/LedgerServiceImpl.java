@@ -1,5 +1,6 @@
 package com.galeri.app.service.impl;
 
+import com.galeri.app.exception.runtime.InvalidDateException;
 import com.galeri.app.exception.runtime.ClosedAccountException;
 import com.galeri.app.exception.runtime.BankAccountNotRemovableException;
 import com.galeri.app.exception.runtime.NotAPartnerException;
@@ -174,6 +175,13 @@ public class LedgerServiceImpl implements LedgerService {
             list = entryRepository.accountEntries(tenantId, accountId, page);
         }
         return toResponse(list);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<LedgerEntryResponse> otherIncomeEntries(LocalDate from, LocalDate to) {
+        if (to.isBefore(from)) throw new InvalidDateException();
+        return toResponse(entryRepository.otherIncomeEntries(CurrentUser.tenantId(), from, to));
     }
 
     @Override

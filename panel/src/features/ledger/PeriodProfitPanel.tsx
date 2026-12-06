@@ -6,6 +6,7 @@ import { addDaysIso, formatDate, shortDate, tl, todayIso } from "../../shared/fo
 import type { PeriodProfit } from "../../shared/types";
 import { useLoad } from "../../shared/useLoad";
 import { Empty, ErrorBox, Field, inputClass, Segment } from "../../shared/ui/Common";
+import { OtherIncomeDetails } from "./OtherIncomeDetails";
 import { Plate } from "../../shared/ui/Plate";
 import { StatTile } from "../../shared/ui/StatTile";
 import { OwnershipBadge } from "../vehicles/OwnershipBadge";
@@ -32,6 +33,7 @@ export function PeriodProfitPanel() {
   const [preset, setPreset] = useState<Preset>("year");
   const [[from, to], setPeriod] = useState<[string, string]>(() => range("year"));
   const { data, error } = useLoad(() => api.periodProfit(from, to), [from, to]);
+  const [details, setDetails] = useState(false);   // "Diger kazanclar" detayi
 
   const choose = (p: Preset) => {
     setPreset(p);
@@ -57,13 +59,14 @@ export function PeriodProfitPanel() {
       </section>
 
       <ErrorBox message={error} />
-      {data && <ProfitSummary p={data} />}
+      {data && <ProfitSummary p={data} onOtherIncomes={() => setDetails(true)} />}
+      {details && <OtherIncomeDetails from={from} to={to} onClose={() => setDetails(false)} />}
       {data && <SoldList p={data} />}
     </div>
   );
 }
 
-function ProfitSummary({ p }: { p: PeriodProfit }) {
+function ProfitSummary({ p, onOtherIncomes }: { p: PeriodProfit; onOtherIncomes: () => void }) {
   return (
     <>
       <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
@@ -73,6 +76,7 @@ function ProfitSummary({ p }: { p: PeriodProfit }) {
         <StatTile label="Konsinye komisyonu" value={tl(p.commissionCents)} tone={p.commissionCents > 0 ? "positive" : "neutral"}
           sub={`${p.vehicles.filter((v) => v.ownership === "CONSIGNMENT").length} konsinye satış`} />
         <StatTile label="Diğer kazançlar" value={tl(p.otherIncomeCents)} tone={p.otherIncomeCents > 0 ? "positive" : "neutral"}
+          onClick={p.otherIncomes.length ? onOtherIncomes : undefined} actionLabel="Diğer kazançların detayı"
           sub={p.otherIncomes.length ? p.otherIncomes.slice(0, 2).map((i) => i.category ?? "Diğer").join(", ") + (p.otherIncomes.length > 2 ? "…" : "") : "Araca bağlı olanlar araç kârında"} />
         <StatTile label="Genel giderler" value={tl(p.generalExpenseCents)} tone={p.generalExpenseCents > 0 ? "negative" : "neutral"}
           />
@@ -82,7 +86,10 @@ function ProfitSummary({ p }: { p: PeriodProfit }) {
 
       {p.otherIncomes.length > 0 && (
         <section className="kart p-4 md:p-5">
-          <h2 className="etiket mb-2">Diğer kazançlar</h2>
+          <div className="flex items-baseline justify-between gap-3 mb-2">
+            <h2 className="etiket">Diğer kazançlar</h2>
+            <button type="button" onClick={onOtherIncomes} className="text-[14px] font-semibold text-plaka hover:underline">Tek tek gör</button>
+          </div>
           <ul className="divide-y divide-cizgi">
             {p.otherIncomes.map((i) => (
               <li key={i.category ?? "-"} className="flex items-baseline justify-between gap-3 py-2">

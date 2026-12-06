@@ -120,6 +120,9 @@ export const api = {
   moveCapital: (userId: string, request: CapitalMovementRequest) =>
     apiFetch<LedgerEntryResponse>(`/api/partners/${userId}/capital`, json(request)),
   periodProfit: (from: string, to: string) => apiFetch<PeriodProfit>(`/api/reports/period-profit?from=${from}&to=${to}`),
+  // "Diger kazanclar" kartinin detayi: donemdeki hareketler tek tek
+  otherIncomeEntries: (from: string, to: string) =>
+    apiFetch<LedgerEntryResponse[]>(`/api/reports/period-profit/other-incomes?from=${from}&to=${to}`),
   allocateProfit: (request: ProfitAllocationRequest) => apiFetch<LedgerEntryResponse>("/api/profit-allocations", json(request)),
   transfer: (request: TransferRequest) => apiFetch<LedgerEntryResponse>("/api/transfers", json(request)),
   openingBalance: (request: OpeningBalanceRequest) => apiFetch<LedgerEntryResponse>("/api/opening-balances", json(request)),
