@@ -82,6 +82,9 @@ public interface CoOwnershipService {
     /** Ortakli araçta ortaklarin (dukkan sahibi haric) toplam kari: alacak - katki. Donem karinda havuzdan ayrilir. */
     long partnersProfit(Vehicle vehicle);
 
+    /** Ortakli aracta ortak basina (dukkan sahibi haric) kar: kullanici -> alacak - katki. Donem karinin kisi kisi kirilimi. */
+    Map<UUID, Long> partnerProfits(Vehicle vehicle);
+
     /** Satilmis konsinye araçta sahibinin alacagi ve tahsil edilip sermayesine gecen kismi; degilse null. */
     ConsignmentShare consignmentShare(Vehicle vehicle);
 
