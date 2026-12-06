@@ -119,7 +119,17 @@ class CapitalServiceImplTest {
         when(entryRepository.vehicleExpenseTotals(tenantId, LedgerEntryType.VEHICLE_EXPENSE, AccountType.VEHICLE))
                 .thenReturn(List.<Object[]>of(new Object[]{dealer.getId(), 5000000L}));
         // Ortaklarin payi 72.000 (%60, tahsil edildikce sermayelerine); havuza 48.000 kalir
-        when(coOwnershipService.partnersProfit(coOwned)).thenReturn(7200000L);
+        UUID burak = UUID.randomUUID(), ali = UUID.randomUUID();
+        PanelUser burakUser = new PanelUser();
+        burakUser.setId(burak);
+        burakUser.setFullName("Burak");
+        usersById.put(burak, burakUser);
+        when(coOwnershipService.partnerProfits(coOwned)).thenReturn(java.util.Map.of(burak, 4800000L, ali, 2400000L));
+        PanelUser owner = new PanelUser();
+        owner.setId(userId);
+        owner.setFullName("Furkan");
+        when(coOwnershipService.poolOwnerId(tenantId)).thenReturn(userId);
+        when(panelUserRepository.findById(userId)).thenReturn(Optional.of(owner));
         when(entryRepository.netInto(tenantId, AccountType.EXPENSE, FROM, TO)).thenReturn(8000000L);
 
         PeriodProfit p = service.periodProfit(FROM, TO);
@@ -133,6 +143,12 @@ class CapitalServiceImplTest {
                 .satisfies(v -> assertThat(v.poolProfitCents()).isEqualTo(4800000L));
         assertThat(p.vehicles()).extracting(v -> v.saleDate()).containsExactly(FROM, LocalDate.of(2026, 8, 10), TO);
         verify(entryRepository).netInto(tenantId, AccountType.EXPENSE, FROM, TO);   // genel gider ayni (dahil) sinirlarla
+
+        // Kisi kisi: dukkan sahibine net kar (araclarda havuz payi), ortaklara ortak aractaki paylari, buyukten kucuge
+        assertThat(p.people()).extracting(x -> x.name() + ":" + x.owner() + ":" + x.profitCents())
+                .containsExactly("Furkan:true:25800000", "Burak:false:4800000", "Ortak:false:2400000");
+        assertThat(p.people().get(0).vehicles()).extracting(v -> v.profitCents()).containsExactly(25000000L, 4800000L, 4000000L);
+        assertThat(p.people().get(1).vehicles()).singleElement().satisfies(v -> assertThat(v.vehicle().id()).isEqualTo(coOwned.getId()));
     }
 
     @Test

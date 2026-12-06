@@ -518,6 +518,13 @@ export interface PeriodProfit {
   coOwnedProfitCents: number; partners: PartnerProfit[];
   otherIncomeCents: number;   // araca bagli olmayan diger kazanclar (araca bagli olanlar arac karinda)
   otherIncomes: { category: string | null; amountCents: number }[];
+  people: PersonProfit[];     // kisi kisi: once dukkan sahibi (galerinin net kari), sonra ortaklar (ortak araclardaki paylari)
+}
+
+/** Donemin kari kisi kisi. Dukkan sahibinde profitCents galerinin net kari, araclarda havuz payi; ortakta ortak araclardaki paylari. */
+export interface PersonProfit {
+  userId: string; name: string; owner: boolean; profitCents: number;
+  vehicles: { vehicle: VehicleRef; saleDate: string; profitCents: number }[];
 }
 
 // Musteri vitrini. url / thumbUrl API kokune gore goreli (apiUrl ile tam adres olur).

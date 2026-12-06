@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { api } from "../../api/galeri";
 import { addDaysIso, formatDate, shortDate, tl, todayIso } from "../../shared/format";
-import type { PeriodProfit } from "../../shared/types";
+import type { PeriodProfit, PersonProfit } from "../../shared/types";
 import { useLoad } from "../../shared/useLoad";
 import { Empty, ErrorBox, Field, inputClass, Segment } from "../../shared/ui/Common";
 import { OtherIncomeDetails } from "./OtherIncomeDetails";
@@ -61,6 +61,7 @@ export function PeriodProfitPanel() {
       <ErrorBox message={error} />
       {data && <ProfitSummary p={data} onOtherIncomes={() => setDetails(true)} />}
       {details && <OtherIncomeDetails from={from} to={to} onClose={() => setDetails(false)} />}
+      {data && data.people.length > 0 && <PeopleProfit people={data.people} />}
       {data && <SoldList p={data} />}
     </div>
   );
@@ -101,6 +102,68 @@ function ProfitSummary({ p, onOtherIncomes }: { p: PeriodProfit; onOtherIncomes:
         </section>
       )}
     </>
+  );
+}
+
+// Donemin kari kisi kisi: dukkan sahibi galerinin net karini, ortaklar donemde satilan ortak araclardaki paylarini alir
+function PeopleProfit({ people }: { people: PersonProfit[] }) {
+  const total = people.reduce((t, p) => t + p.profitCents, 0);
+  return (
+    <section className="kart p-4 md:p-5">
+      <div className="flex items-baseline justify-between gap-3 mb-3">
+        <h2 className="font-cond font-bold text-[21px] tracking-tight">Kişi kişi kâr</h2>
+        <span className="text-[13px] text-murekkep-2">Toplam <span className="sayi font-semibold text-murekkep">{tl(total)}</span></span>
+      </div>
+      <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+        {people.map((p) => <PersonCard key={p.userId} p={p} />)}
+      </div>
+    </section>
+  );
+}
+
+const SHOWN = 4;
+
+function PersonCard({ p }: { p: PersonProfit }) {
+  const [all, setAll] = useState(false);
+  const list = all ? p.vehicles : p.vehicles.slice(0, SHOWN);
+  return (
+    <div className="rounded-[14px] border border-cizgi p-4 flex flex-col min-w-0">
+      <div className="flex items-center justify-between gap-2">
+        <p className="font-semibold text-[16px] truncate">{p.name}</p>
+        <span className={`shrink-0 text-[12px] font-semibold px-2 py-0.5 rounded-full ${p.owner ? "bg-plaka-acik text-plaka" : "bg-ortakli-zemin text-ortakli"}`}>
+          {p.owner ? "Dükkân sahibi" : "Ortak"}
+        </span>
+      </div>
+      <p className={`sayi font-bold text-[26px] leading-tight mt-2 ${p.profitCents >= 0 ? "text-basari" : "text-tehlike"}`}>
+        {p.profitCents < 0 ? "−" : ""}{tl(Math.abs(p.profitCents))}
+      </p>
+      <p className="text-[12.5px] text-murekkep-2 mt-0.5">
+        {p.owner ? "Galerinin net kârı: araçlar, komisyon ve diğer kazançlar, genel giderler düşülmüş"
+          : `${p.vehicles.length} ortak araçtan kâr payı`}
+      </p>
+      {p.vehicles.length > 0 && (
+        <ul className="mt-3 pt-2 border-t border-cizgi space-y-1.5">
+          {list.map((v) => (
+            <li key={v.vehicle.id}>
+              <a href={`#/vehicles/${v.vehicle.id}`} className="flex items-center gap-2 text-[14px] hover:text-murekkep">
+                <Plate plate={v.vehicle.plate} size="sm" />
+                <span className="grow min-w-0 truncate text-murekkep-2">{v.vehicle.make} {v.vehicle.model}</span>
+                <span className={`sayi font-semibold shrink-0 ${v.profitCents >= 0 ? "" : "text-tehlike"}`}>
+                  {v.profitCents < 0 ? "−" : ""}{tl(Math.abs(v.profitCents))}
+                </span>
+              </a>
+            </li>
+          ))}
+          {p.vehicles.length > SHOWN && (
+            <li>
+              <button type="button" onClick={() => setAll(!all)} className="text-[13px] font-semibold text-plaka hover:underline">
+                {all ? "Daha az göster" : `${p.vehicles.length - SHOWN} araç daha`}
+              </button>
+            </li>
+          )}
+        </ul>
+      )}
+    </div>
   );
 }
 

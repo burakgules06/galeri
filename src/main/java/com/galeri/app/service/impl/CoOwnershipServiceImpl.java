@@ -672,6 +672,18 @@ public class CoOwnershipServiceImpl implements CoOwnershipService {
 
     @Override
     @Transactional(readOnly = true)
+    public Map<UUID, Long> partnerProfits(Vehicle vehicle) {
+        if (vehicle.getOwnership() != Ownership.CO_OWNED) return Map.of();
+        Map<UUID, Long> result = new java.util.LinkedHashMap<>();
+        for (Settlement s : settlements(vehicle)) {
+            if (s.owner().isPool() || s.profitCents() == null) continue;
+            result.merge(s.owner().getUser().getId(), s.profitCents(), Long::sum);
+        }
+        return result;
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public ConsignmentShare consignmentShare(Vehicle vehicle) {
         if (vehicle.getOwnership() != Ownership.CONSIGNMENT || vehicle.getConsignor() == null
                 || vehicle.getStatus() == VehicleStatus.IN_STOCK || vehicle.getSalePriceCents() == null) return null;

@@ -45,7 +45,16 @@ public final class CapitalResponses {
     public record PeriodProfit(LocalDate from, LocalDate to, List<SoldVehicle> vehicles,
                                long vehicleProfitCents, long commissionCents, long generalExpenseCents, long netCents,
                                long coOwnedProfitCents, List<PartnerProfit> partners,
-                               long otherIncomeCents, List<IncomeLine> otherIncomes) {}
+                               long otherIncomeCents, List<IncomeLine> otherIncomes, List<PersonProfit> people) {}
+
+    /**
+     * Donemin kari kisi kisi: dukkan sahibine galerinin net kari (araclar, ortak araclarda havuz ve dukkan payi, komisyon,
+     * diger kazanclar - genel giderler), ortaklara donemde satilan ortak araclardaki kar paylari (satis gunune gore).
+     * vehicles: kisinin kar aldigi araclar ve o aractaki payi (dukkan sahibinde aracin havuz payi).
+     */
+    public record PersonProfit(UUID userId, String name, boolean owner, long profitCents, List<PersonVehicle> vehicles) {}
+
+    public record PersonVehicle(VehicleRef vehicle, LocalDate saleDate, long profitCents) {}
 
     /** Diger kazanc kategori toplami; category bos = kategorisiz. */
     public record IncomeLine(String category, long amountCents) {}

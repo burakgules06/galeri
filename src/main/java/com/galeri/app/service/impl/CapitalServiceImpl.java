@@ -22,6 +22,8 @@ import com.galeri.app.model.response.CapitalResponses.Partner;
 import com.galeri.app.model.response.CapitalResponses.IncomeLine;
 import com.galeri.app.model.response.CapitalResponses.PartnerProfit;
 import com.galeri.app.model.response.CapitalResponses.PeriodProfit;
+import com.galeri.app.model.response.CapitalResponses.PersonProfit;
+import com.galeri.app.model.response.CapitalResponses.PersonVehicle;
 import com.galeri.app.model.response.CapitalResponses.SoldVehicle;
 import com.galeri.app.model.response.LedgerEntryResponse;
 import com.galeri.app.model.response.VehicleRef;
@@ -233,6 +235,8 @@ public class CapitalServiceImpl implements CapitalService {
         for (Object[] s : entryRepository.vehicleIncomeTotals(tenantId)) incomes.put((UUID) s[0], ((Number) s[1]).longValue());
         List<SoldVehicle> vehicles = new ArrayList<>();
         long vehicleProfit = 0, commission = 0, coOwned = 0;
+        // Kisi kisi: ortaklarin ortak araclardaki kar paylari (kullanici -> araclar)
+        Map<UUID, List<PersonVehicle>> partnerVehicles = new HashMap<>();
         for (Vehicle v : vehicleRepository.findByTenantIdAndSaleDateBetween(tenantId, from, to)) {
             if (v.getStatus() == VehicleStatus.IN_STOCK || v.getSalePriceCents() == null) continue;
             VehicleRef ref = new VehicleRef(v.getId(), v.getPlate(), v.getMake(), v.getModel());
@@ -248,7 +252,10 @@ public class CapitalServiceImpl implements CapitalService {
                 long profit = v.getSalePriceCents() - cost + incomes.getOrDefault(v.getId(), 0L);
                 // Ortak arac: ortaklarin payi (tahsil edildikce sermayelerine gecer); kalan havuzun payi (dukkan payi ve
                 // araca bagli diger kazanclar dahil)
-                long partners = v.getOwnership() == Ownership.CO_OWNED ? coOwnershipService.partnersProfit(v) : 0;
+                Map<UUID, Long> shares = v.getOwnership() == Ownership.CO_OWNED ? coOwnershipService.partnerProfits(v) : Map.of();
+                long partners = shares.values().stream().mapToLong(Long::longValue).sum();
+                shares.forEach((user, cents) -> partnerVehicles.computeIfAbsent(user, x -> new ArrayList<>())
+                        .add(new PersonVehicle(ref, v.getSaleDate(), cents)));
                 vehicleProfit += profit - partners;
                 coOwned += partners;
                 vehicles.add(new SoldVehicle(ref, v.getOwnership(), v.getSaleDate(), v.getSalePriceCents(), cost, profit, profit - partners));
@@ -268,7 +275,35 @@ public class CapitalServiceImpl implements CapitalService {
         long net = vehicleProfit + commission + otherIncome - general;
 
         return new PeriodProfit(from, to, vehicles, vehicleProfit, commission, general, net, coOwned,
-                partnerProfits(tenantId, from, to, net), otherIncome, otherIncomes);
+                partnerProfits(tenantId, from, to, net), otherIncome, otherIncomes, people(tenantId, vehicles, net, partnerVehicles));
+    }
+
+    /**
+     * Donemin kari kisi kisi: once dukkan sahibi (galerinin net kari; araclarda havuz payi), sonra kar payi alan ortaklar
+     * (ortak araclardaki paylari), kardan buyukten kucuge. Toplam = net kar + ortaklara yazilan paylar.
+     */
+    private List<PersonProfit> people(UUID tenantId, List<SoldVehicle> vehicles, long net, Map<UUID, List<PersonVehicle>> partnerVehicles) {
+        Map<UUID, PanelUser> users = new HashMap<>();
+        panelUserRepository.findAllById(new ArrayList<>(partnerVehicles.keySet())).forEach(u -> users.put(u.getId(), u));
+        List<PersonProfit> result = new ArrayList<>();
+        UUID ownerId = coOwnershipService.poolOwnerId(tenantId);
+        if (ownerId != null) {
+            PanelUser owner = panelUserRepository.findById(ownerId).orElse(null);
+            List<PersonVehicle> own = vehicles.stream().filter(v -> v.poolProfitCents() != 0)
+                    .map(v -> new PersonVehicle(v.vehicle(), v.saleDate(), v.poolProfitCents())).toList();
+            result.add(new PersonProfit(ownerId, owner != null ? owner.getFullName() : "Dükkân sahibi", true, net, own));
+        }
+        partnerVehicles.entrySet().stream()
+                .filter(e -> !e.getKey().equals(ownerId))
+                .map(e -> {
+                    List<PersonVehicle> list = e.getValue().stream().sorted(Comparator.comparing(PersonVehicle::saleDate)).toList();
+                    PanelUser u = users.get(e.getKey());
+                    return new PersonProfit(e.getKey(), u != null ? u.getFullName() : "Ortak", false,
+                            list.stream().mapToLong(PersonVehicle::profitCents).sum(), list);
+                })
+                .sorted(Comparator.comparingLong(PersonProfit::profitCents).reversed())
+                .forEach(result::add);
+        return result;
     }
 
     /**
