@@ -47,6 +47,17 @@ public interface LedgerEntryRepository extends JpaRepository<LedgerEntry, UUID> 
             """)
     List<Object[]> otherIncomeByCategory(@Param("tenantId") UUID tenantId, @Param("from") LocalDate from, @Param("to") LocalDate to);
 
+    /** Donem karindaki "Diger kazanclar"in hareketleri (araca bagli olmayan OTHER_INCOME), duzeltmeler dahil; yeniden eskiye. */
+    @Query("""
+            select e from LedgerEntry e
+            join fetch e.sourceAccount join fetch e.targetAccount join fetch e.createdBy
+            left join fetch e.category
+            where e.tenantId = :tenantId and e.type = com.galeri.app.model.enums.LedgerEntryType.OTHER_INCOME and e.vehicle is null
+              and e.entryDate between :from and :to
+            order by e.entryDate desc, e.createdAt desc
+            """)
+    List<LedgerEntry> otherIncomeEntries(@Param("tenantId") UUID tenantId, @Param("from") LocalDate from, @Param("to") LocalDate to);
+
     // Hesap bazinda toplamlar: [accountId, totalCents]
     @Query("select e.targetAccount.id, sum(e.amountCents) from LedgerEntry e where e.tenantId = :tenantId group by e.targetAccount.id")
     List<Object[]> incomingTotals(@Param("tenantId") UUID tenantId);

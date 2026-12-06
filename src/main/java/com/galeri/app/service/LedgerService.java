@@ -39,6 +39,9 @@ public interface LedgerService {
     /** accountId null ise galerinin tum hareketleri; yeniden eskiye. */
     List<LedgerEntryResponse> entries(UUID accountId);
 
+    /** Donem karindaki "Diger kazanclar"in hareketleri: tarih, kategori, aciklama, hangi hesaba girdigi (duzeltmeler isaretli). */
+    List<LedgerEntryResponse> otherIncomeEntries(LocalDate from, LocalDate to);
+
     /** Donemdeki masraflar (arac masrafi ve genel gider), duzeltmeleriyle; yeni once. */
     List<LedgerEntryResponse> expenses(java.time.LocalDate from, java.time.LocalDate to);
 

@@ -85,9 +85,18 @@ class OtherIncomeIT {
         assertThat(p.otherIncomes()).extracting(CapitalResponses.IncomeLine::category).containsExactly("Kira geliri", "Sigorta komisyonu");
         assertThat(ledgerService.categories(ExpenseRoot.INCOME)).extracting(c -> c.name()).contains("Kira geliri", "Sigorta komisyonu");
 
+        // Kartin detayi: donemdeki hareketler tek tek (sonraki aydaki dahil degil), hangi hesaba girdigiyle
+        var details = ledgerService.otherIncomeEntries(today.withDayOfMonth(1), today.withDayOfMonth(31));
+        assertThat(details).extracting(e -> e.category() + ":" + e.amountCents() + ":" + e.target().type())
+                .containsExactlyInAnyOrder("Kira geliri:" + 15_000 * TL + ":BANK", "Sigorta komisyonu:" + 5_000 * TL + ":CASH");
+        assertThat(details).filteredOn(e -> "Kira geliri".equals(e.category())).extracting(e -> e.description()).containsExactly("Otopark kirası");
+
         ledgerService.correct(kira.id());
         p = capitalService.periodProfit(today.withDayOfMonth(1), today.withDayOfMonth(31));
         assertThat(p.otherIncomeCents()).isEqualTo(5_000 * TL);
+        assertThat(ledgerService.otherIncomeEntries(today.withDayOfMonth(1), today.withDayOfMonth(31)))
+                .as("duzeltilen ve duzeltmesi isaretli gelir").filteredOn(e -> !e.corrected() && e.correctedEntryId() == null)
+                .extracting(e -> e.category()).containsExactly("Sigorta komisyonu");
         assertThat(balance(bank)).isZero();
     }
 
